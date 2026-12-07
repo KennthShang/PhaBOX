@@ -13,9 +13,10 @@ outfile = inputs.outfile
 json_file = inputs.json_file
 
 
-df = pd.read_csv(infile, sep='\t')
+df = pd.read_csv(infile, sep='\t', dtype={'Lineage': str, 'PhaGCNScore': str})
 df.rename(columns={'Accession': 'SequenceID'}, inplace=True)
-df.drop(columns=['Length', 'Genus', 'Prokaryotic virus (Bacteriophages and Archaeal virus)'], inplace=True)
+df.drop(columns=['Length', 'Genus'], inplace=True)
+df.drop(columns='Prokaryotic virus (Bacteriophages and Archaeal virus)', errors='ignore', inplace=True)
 df['Realm (-viria)'] = 'NA'
 df['Realm_score'] = 'NA'
 df['Subrealm (-vira)'] = 'NA'
@@ -143,7 +144,7 @@ def rename(valid_name, valid_taxa, score, idx):
 for idx, row in df.iterrows():
     lineage = row['Lineage']
     scores = row['PhaGCNScore']
-    if scores == -1:
+    if pd.isna(lineage) or ':' not in lineage or pd.isna(scores) or scores in {'-1', '-1.0'}:
         continue
     for taxon, score in zip(lineage.split(';'), scores.split(';')):
         if taxon.endswith('viria'):

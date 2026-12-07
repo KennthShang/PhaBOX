@@ -72,9 +72,9 @@ def run(inputs):
 
     if not rec:
         with open(f'{rootpth}/{out_dir}/phamer_prediction.tsv', 'w') as file_out:
-            file_out.write("Accession\tLength\tPred\tPhaMerScore\tPhaMerConfidence\n")
+            file_out.write("Accession\tLength\tPred\tProportion\tPhaMerScore\tPhaMerConfidence\n")
             for record in SeqIO.parse(contigs, 'fasta'):
-                file_out.write(f'{record.id}\t{len(record.seq)}\tfiltered by length\t0\trejected\n')
+                file_out.write(f'{record.id}\t{len(record.seq)}\tfiltered by length\t0\t0\trejected\n')
         if inputs.skip == 'N':
             logger.info(f"PhaMer finished! please check the results in {os.path.join(rootpth,out_dir, 'phamer_prediction.tsv')}")
         else:
@@ -122,14 +122,19 @@ def run(inputs):
     if os.path.getsize(f'{rootpth}/{midfolder}/db_results.abc') == 0:
         Accession = []
         Length_list = []
-        Pred_tmp = []
         for record in SeqIO.parse(f'{contigs}', 'fasta'):
             Accession.append(record.id)
             Length_list.append(len(record.seq))
-            Pred_tmp.append('-')
 
-        df = pd.DataFrame({"Accession": Accession, "Length": Length_list, "Pred":['non-virus']*len(Accession), "PhaMerScore":[0]*len(Accession), "PhaMerConfidence":['rejected']*len(Accession)})
-        df.to_csv(f"{rootpth}/{out_dir}/phamer_prediction.tsv", index = None, sep='\t')
+        df = pd.DataFrame({
+            'Accession': Accession,
+            'Length': Length_list,
+            'Pred': 'non-virus',
+            'Proportion': 0,
+            'PhaMerScore': 0,
+            'PhaMerConfidence': 'rejected',
+        })
+        df.to_csv(f'{rootpth}/{out_dir}/phamer_prediction.tsv', index=False, sep='\t')
         exit()
     
     logger.info("[4/7] converting sequences to sentences for language model...")
@@ -297,9 +302,7 @@ def run(inputs):
         db2ref = {key: value for key, value in zip(anno_df.keys(), anno_df.values())}
     # protein annotation
     df = pd.read_csv(f'{rootpth}/{midfolder}/db_results.tab', sep='\t', names=['qseqid', 'sseqid', 'pident', 'length', 'mismatch', 'gapopen', 'qstart', 'qend', 'sstart', 'send', 'evalue', 'bitscore'])
-    df = df.drop_duplicates('qseqid', keep='first').copy()
-    df['coverage'] = df['length'] / df['qend']
-    df.loc[df['coverage'] > 1, 'coverage'] = 1
+    df = df.drop_duplicates('qseqid', keep='first')
     for idx, row in df.iterrows():
         gene = genes[row['qseqid']]
         try:
@@ -307,7 +310,7 @@ def run(inputs):
         except:
             gene.anno = 'hypothetical protein'
         gene.pident = row['pident']
-        gene.coverage = row['coverage']
+        gene.coverage = protein_query_coverage(row['qstart'], row['qend'], gene.protein_length)
         gene.inference = db2ref.get(row['sseqid'], '-')
         
     # write the gene annotation by genomes

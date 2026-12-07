@@ -84,7 +84,12 @@ def run(inputs):
     if mode.upper() == 'ANI':
         logger.info("[1/5] calling genes with prodigal...")
         run_command(f"makeblastdb -in {rootpth}/filtered_contigs.fa -dbtype nucl -parse_seqids -out {rootpth}/{midfolder}/selfdb > /dev/null 2>&1")
-        run_command(f"blastn -query {rootpth}/filtered_contigs.fa -db {rootpth}/{midfolder}/selfdb -out {rootpth}/{midfolder}/ani_blast.tsv -outfmt '6 std qlen slen' -max_target_seqs 25000 -perc_identity 90  -num_threads 40 -evalue 1e-3")
+        identity_filter = " -perc_identity 90" if inputs.ani >= 90 else ""
+        run_command(
+            f"blastn -query {rootpth}/filtered_contigs.fa -db {rootpth}/{midfolder}/selfdb "
+            f"-out {rootpth}/{midfolder}/ani_blast.tsv -outfmt '6 std qlen slen' "
+            f"-max_target_seqs 25000{identity_filter} -num_threads {threads} -evalue 1e-3"
+        )
         df = parse_blast(f'{rootpth}/{midfolder}/ani_blast.tsv')
         if df.empty:
             singleton_clusters = {genome_id: [genome_id] for genome_id in genomes}

@@ -96,6 +96,10 @@ def draw_network(in_fn = './', out_fn='./', task='phagcn'):
         if len(largest_subgraphs) == 10:
             break
 
+    if not largest_subgraphs:
+        get_logger().info(f"No {task} subgraphs contain query sequences. Skipping PNG generation for this run.")
+        return
+
     # Determine subplot grid size
     num_subgraphs = len(largest_subgraphs)
     cols = 5
@@ -1079,6 +1083,7 @@ def load_gene_info(file, genomes):
     genes = {}
     for record in SeqIO.parse(file, 'fasta'):
         gene = Gene()
+        gene.protein_length = len(record.seq)
         rec_info = record.description.split()
         gene.id = rec_info[0]
         gene.start = int(rec_info[2])
@@ -1096,6 +1101,13 @@ def load_gene_info(file, genomes):
         except:
             pass
     return genes
+
+
+def protein_query_coverage(query_start, query_end, protein_length):
+    if protein_length == 0:
+        return 0.0
+    aligned_length = query_end - query_start + 1
+    return min(1.0, aligned_length / protein_length)
 
 
 

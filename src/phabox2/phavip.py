@@ -128,9 +128,7 @@ def run(inputs):
         db2ref = {key: value for key, value in zip(anno_df.keys(), anno_df.values())}
     # protein annotation
     df = pd.read_csv(f'{rootpth}/{midfolder}/db_results.tab', sep='\t', names=['qseqid', 'sseqid', 'pident', 'length', 'mismatch', 'gapopen', 'qstart', 'qend', 'sstart', 'send', 'evalue', 'bitscore'])
-    df = df.drop_duplicates('qseqid', keep='first').copy()
-    df['coverage'] = df['length'] / df['qend']
-    df.loc[df['coverage'] > 1, 'coverage'] = 1
+    df = df.drop_duplicates('qseqid', keep='first')
     for idx, row in df.iterrows():
         gene = genes[row['qseqid']]
         try:
@@ -138,7 +136,7 @@ def run(inputs):
         except:
             gene.anno = 'hypothetical protein'
         gene.pident = row['pident']
-        gene.coverage = row['coverage']
+        gene.coverage = protein_query_coverage(row['qstart'], row['qend'], gene.protein_length)
         gene.inference = db2ref.get(row['sseqid'], '-')
         
 

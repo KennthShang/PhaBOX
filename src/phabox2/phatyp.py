@@ -65,9 +65,9 @@ def run(inputs):
             genomes[genome.id] = genome
         if not genomes:
             with open(f'{rootpth}/{out_dir}/phatyp_prediction.tsv', 'w') as file_out:
-                file_out.write("Accession\tLength\tLineage\tPhaTYPScore\tLifestyle\n")
+                file_out.write("Accession\tLength\tTYPE\tPhaTYPScore\n")
                 for record in SeqIO.parse(contigs, 'fasta'):
-                    file_out.write(f'{record.id}\t{len(record.seq)}\tfiltered by length\t0\t-\n')
+                    file_out.write(f'{record.id}\t{len(record.seq)}\tfiltered by length\t0\n')
             logger.info(f"PhaTYP finished! please check the results in {os.path.join(rootpth,out_dir, 'phatyp_prediction.tsv')}")
             exit()
     else:
@@ -239,9 +239,7 @@ def run(inputs):
     
         # protein annotation
         df = pd.read_csv(f'{rootpth}/{midfolder}/db_results.tab', sep='\t', names=['qseqid', 'sseqid', 'pident', 'length', 'mismatch', 'gapopen', 'qstart', 'qend', 'sstart', 'send', 'evalue', 'bitscore'])
-        df = df.drop_duplicates('qseqid', keep='first').copy()
-        df['coverage'] = df['length'] / df['qend']
-        df.loc[df['coverage'] > 1, 'coverage'] = 1
+        df = df.drop_duplicates('qseqid', keep='first')
         for idx, row in df.iterrows():
             gene = genes[row['qseqid']]
             try:
@@ -249,7 +247,7 @@ def run(inputs):
             except:
                 gene.anno = 'hypothetical protein'
             gene.pident = row['pident']
-            gene.coverage = row['coverage']
+            gene.coverage = protein_query_coverage(row['qstart'], row['qend'], gene.protein_length)
             gene.inference = db2ref.get(row['sseqid'], '-')
         
         # write the gene annotation by genomes

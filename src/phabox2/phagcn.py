@@ -11,6 +11,7 @@ from tqdm import tqdm
 from collections import Counter
 
 
+PROKARYOTIC_VIRUS_COLUMN = 'Prokaryotic virus (Bacteriophages and Archaeal virus)'
 
 def run(inputs):
     logger = get_logger()
@@ -61,9 +62,9 @@ def run(inputs):
             genomes[genome.id] = genome
         if not genomes:
             with open(f'{rootpth}/{out_dir}/phagcn_prediction.tsv', 'w') as file_out:
-                file_out.write("Accession\tLength\tLineage\tPhaGCNScore\tGenus\tGenusCluster\n")
+                file_out.write(f'Accession\tLength\tLineage\tPhaGCNScore\tGenus\tGenusCluster\t{PROKARYOTIC_VIRUS_COLUMN}\n')
                 for record in SeqIO.parse(contigs, 'fasta'):
-                    file_out.write(f'{record.id}\t{len(record.seq)}\tfiltered by length\t0\t-\t-\n')
+                    file_out.write(f'{record.id}\t{len(record.seq)}\tfiltered by length\t0\t-\t-\tN\n')
             logger.info(f"PhaGCN finished! please check the results in {os.path.join(rootpth,out_dir, 'phagcn_prediction.tsv')}")
             exit()
     else:
@@ -82,9 +83,9 @@ def run(inputs):
         # FLAGS: no contigs passed the length filter
         if not rec:
             with open(f'{rootpth}/{out_dir}/phagcn_prediction.tsv', 'w') as file_out:
-                file_out.write("Accession\tLength\tLineage\tPhaGCNScore\tGenus\tGenusCluster\n")
+                file_out.write(f'Accession\tLength\tLineage\tPhaGCNScore\tGenus\tGenusCluster\t{PROKARYOTIC_VIRUS_COLUMN}\n')
                 for record in SeqIO.parse(contigs, 'fasta'):
-                    file_out.write(f'{record.id}\t{len(record.seq)}\tfiltered\t0\t-\t-\n')
+                    file_out.write(f'{record.id}\t{len(record.seq)}\tfiltered\t0\t-\t-\tN\n')
             logger.info(f"PhaGCN finished! please check the results in {os.path.join(rootpth,out_dir, 'phagcn_prediction.tsv')}")
             exit()
 
@@ -140,8 +141,16 @@ def run(inputs):
         for record in SeqIO.parse(f'{contigs}', 'fasta'):
             Accession.append(record.id)
             Length_list.append(len(record.seq))
-        df = pd.DataFrame({"Accession": Accession, "Length": Length_list,  "Lineage":['-']*len(Accession), "PhaGCNScore":[0]*len(Accession), "Genus": ['-']*len(Accession), "GenusCluster": ['-']*len(Accession)})
-        df.to_csv(f"{rootpth}/{out_dir}/phagcn_prediction.tsv", index = None, sep='\t')
+        df = pd.DataFrame({
+            'Accession': Accession,
+            'Length': Length_list,
+            'Lineage': '-',
+            'PhaGCNScore': 0,
+            'Genus': '-',
+            'GenusCluster': '-',
+            PROKARYOTIC_VIRUS_COLUMN: 'N',
+        })
+        df.to_csv(f'{rootpth}/{out_dir}/phagcn_prediction.tsv', index=False, sep='\t')
         exit()
 
     # add the genome size
@@ -384,8 +393,8 @@ def run(inputs):
     ProkaryoticGroup = pkl.load(open(f'{db_dir}/ProkaryoticGroup.pkl', 'rb'))
     rows_to_update = contig_to_pred['Lineage'].apply(lambda lineage: any(group in lineage for group in ProkaryoticGroup))
     # Update the pred_csv dataframe
-    contig_to_pred.loc[rows_to_update, 'Prokaryotic virus (Bacteriophages and Archaeal virus)'] = 'Y'
-    contig_to_pred.loc[~rows_to_update, 'Prokaryotic virus (Bacteriophages and Archaeal virus)'] = 'N'
+    contig_to_pred.loc[rows_to_update, PROKARYOTIC_VIRUS_COLUMN] = 'Y'
+    contig_to_pred.loc[~rows_to_update, PROKARYOTIC_VIRUS_COLUMN] = 'N'
 
 
 
@@ -427,9 +436,7 @@ def run(inputs):
     
         # protein annotation
         df = pd.read_csv(f'{rootpth}/{midfolder}/db_results.tab', sep='\t', names=['qseqid', 'sseqid', 'pident', 'length', 'mismatch', 'gapopen', 'qstart', 'qend', 'sstart', 'send', 'evalue', 'bitscore'])
-        df = df.drop_duplicates('qseqid', keep='first').copy()
-        df['coverage'] = df['length'] / df['qend']
-        df.loc[df['coverage'] > 1, 'coverage'] = 1
+        df = df.drop_duplicates('qseqid', keep='first')
         for idx, row in df.iterrows():
             gene = genes[row['qseqid']]
             try:
@@ -437,7 +444,7 @@ def run(inputs):
             except:
                 gene.anno = 'hypothetical protein'
             gene.pident = row['pident']
-            gene.coverage = row['coverage']
+            gene.coverage = protein_query_coverage(row['qstart'], row['qend'], gene.protein_length)
             gene.inference = db2ref.get(row['sseqid'], '-')
 
         # write the gene annotation by genomes

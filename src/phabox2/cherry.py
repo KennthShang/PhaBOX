@@ -496,12 +496,13 @@ def run(inputs):
                             try:
                                 _ = virus2host_kmer_reorg[record.id]
                             except:
+                                unpredicted.append(record)
                                 if len(record.seq) < inputs.len:
                                     filtered_contig.append(record.id)
                                     filtered_lenth.append(len(record.seq))
-                                unpredicted.append(record)
-                                unpredicted_contig.append(record.id)
-                                unpredicted_length.append(len(record.seq))
+                                else:
+                                    unpredicted_contig.append(record.id)
+                                    unpredicted_length.append(len(record.seq))
         
             if magonly == 'Y' or not unpredicted:
                 logger.info(f"[4/{jy}] writing the results...")
@@ -1373,9 +1374,7 @@ def run(inputs):
     
         # protein annotation
         df = pd.read_csv(f'{rootpth}/{midfolder}/db_results.tab', sep='\t', names=['qseqid', 'sseqid', 'pident', 'length', 'mismatch', 'gapopen', 'qstart', 'qend', 'sstart', 'send', 'evalue', 'bitscore'])
-        df = df.drop_duplicates('qseqid', keep='first').copy()
-        df['coverage'] = df['length'] / df['qend']
-        df.loc[df['coverage'] > 1, 'coverage'] = 1
+        df = df.drop_duplicates('qseqid', keep='first')
         for idx, row in df.iterrows():
             gene = genes[row['qseqid']]
             try:
@@ -1383,7 +1382,7 @@ def run(inputs):
             except:
                 gene.anno = 'hypothetical protein'
             gene.pident = row['pident']
-            gene.coverage = row['coverage']
+            gene.coverage = protein_query_coverage(row['qstart'], row['qend'], gene.protein_length)
             gene.inference = db2ref.get(row['sseqid'], '-')
 
         # write the gene annotation by genomes
