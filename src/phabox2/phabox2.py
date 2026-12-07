@@ -417,10 +417,12 @@ def main():
             print(description)
             return
 
-    logger = get_logger()
     if inputs.task != 'end_to_end' and inputs.task not in TASK_DESCRIPTIONS:
-        logger.error(f"Task {inputs.task} is not supported, please check the help message.")
-        return
+        valid_tasks = ', '.join(('end_to_end', *TASK_DESCRIPTIONS))
+        parser.error(f"Unrecognized task {inputs.task!r}. Choose one of {valid_tasks}.")
+
+    if not os.path.isfile(inputs.contigs):
+        parser.error(f"Cannot find input FASTA file {inputs.contigs!r}.")
 
     try:
         os.makedirs(inputs.outpth, exist_ok=inputs.reuse)
@@ -434,6 +436,7 @@ def main():
     except OSError as error:
         parser.error(f"Cannot create output directory {inputs.outpth!r}: {error.strerror}")
 
+    logger = get_logger()
     logger.info(f"PhaBOX2 is running with: {inputs.threads} threads!")
     if inputs.task == "end_to_end":
         phamer.run(inputs)
