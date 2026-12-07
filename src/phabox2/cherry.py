@@ -15,6 +15,34 @@ from Bio import SeqIO
 from Bio.Seq import Seq
 from Bio.SeqRecord import SeqRecord
 
+PREDICTION_COLUMNS = [
+    'Accession',
+    'Length',
+    'Host',
+    'CHERRYScore',
+    'Method',
+    'Host_NCBI_lineage',
+    'Host_GTDB_lineage',
+]
+
+
+def _write_prediction_table(predictions, path):
+    predictions = predictions.reindex(columns=PREDICTION_COLUMNS, fill_value='-')
+    predictions = predictions.fillna({'Host_NCBI_lineage': '-', 'Host_GTDB_lineage': '-'})
+    predictions.to_csv(path, index=False, sep='\t')
+
+
+def _write_no_host_predictions(contigs, output_dir, has_mags, host='-'):
+    rows = (
+        (record.id, len(record.seq), host, 0, '-', '-', '-')
+        for record in SeqIO.parse(contigs, 'fasta')
+    )
+    predictions = pd.DataFrame(rows, columns=PREDICTION_COLUMNS)
+    _write_prediction_table(predictions, os.path.join(output_dir, 'cherry_prediction.tsv'))
+    if has_mags:
+        _write_prediction_table(predictions.iloc[:0], os.path.join(output_dir, 'cherry_multi_prediction.tsv'))
+
+
 def run(inputs):
     logger = get_logger()
     logger.info("Running program: CHERRY (Host prediction)")
@@ -34,6 +62,7 @@ def run(inputs):
     share     = inputs.share
     blast     = inputs.blast
     bfolder   = inputs.bfolder
+    has_mags  = bfolder != 'None'
     magonly   = inputs.magonly
     bgtdb     = inputs.bgtdb
     prolen    = inputs.prolen
@@ -43,11 +72,11 @@ def run(inputs):
     else:
         jy = 10
 
-    if bfolder == 'None' and magonly == 'Y':
+    if not has_mags and magonly == 'Y':
         print('In consistent input, please provide the MAGs folder or set the magonly flag to False.')
         exit(1)
 
-    if bfolder == 'None' and bgtdb != 'None':
+    if not has_mags and bgtdb != 'None':
         print('In consistent input, please provide the MAGs folder (--bfolder) corresponding to your gtdb file.')
         exit(1)
 
@@ -65,7 +94,8 @@ def run(inputs):
             exit(1)
 
     supplementary = 'cherry_supplementary'
-    check_path(os.path.join(rootpth, out_dir))
+    output_dir = os.path.join(rootpth, out_dir)
+    check_path(output_dir)
     check_path(os.path.join(rootpth, out_dir, supplementary))
     check_path(os.path.join(rootpth, midfolder))
 
@@ -88,10 +118,7 @@ def run(inputs):
             genome.proportion = 0
             genomes[genome.id] = genome
         if not genomes:
-            with open(f'{rootpth}/{out_dir}/cherry_prediction.tsv', 'w') as file_out:
-                file_out.write("Accession\tLength\tHost\tCHERRYScore\tMethod\n")
-                for record in SeqIO.parse(contigs, 'fasta'):
-                    file_out.write(f'{record.id},{len(record.seq)},filtered by length,0,-\n')
+            _write_no_host_predictions(contigs, output_dir, has_mags, host='filtered by length')
             logger.info(f"Cherry finished! please check the results in {os.path.join(rootpth,out_dir, 'cherry_prediction.tsv')}")
             exit()
     else:
@@ -109,10 +136,7 @@ def run(inputs):
                 genomes[genome.id] = genome
         # FLAGS: no contigs passed the length filter
         if not rec:
-            with open(f'{rootpth}/{out_dir}/cherry_prediction.tsv', 'w') as file_out:
-                file_out.write("Accession\tLength\tHost\tCHERRYScore\tMethod\n")
-                for record in SeqIO.parse(contigs, 'fasta'):
-                    file_out.write(f'{record.id},{len(record.seq)},filtered by length,0,-\n')
+            _write_no_host_predictions(contigs, output_dir, has_mags, host='filtered by length')
             logger.info(f"Cherry finished! please check the results in {os.path.join(rootpth,out_dir, 'cherry_prediction.tsv')}")
             exit()
 
@@ -128,7 +152,7 @@ def run(inputs):
     tRNA_pred_mag = {}
     virus2host_kmer_reorg = {}
     crispr_pred_mag = {}
-    if bfolder != 'None':
+    if has_mags:
         # running CRT
         logger.info(f"[2/{jy}] finding CRISPRs from MAGs...")
         check_path(f"{rootpth}/{midfolder}/crispr_tmp")
@@ -430,6 +454,7 @@ def run(inputs):
         if not crispr_pred_mag and not blast_pred_mag and not virus2host_kmer_reorg and not tRNA_pred_mag:
             logger.info('No CRISPRs/BLASTN/tRNA/Kmer links found in the MAGs.')
             if magonly == 'Y':
+                _write_no_host_predictions(contigs, output_dir, has_mags)
                 logger.info('Please check the MAGs or set the magonly flag to F.')
                 exit(1)
         else:
@@ -515,7 +540,7 @@ def run(inputs):
                         'CHERRYScore': all_score,
                         'Method': all_method
                     })
-                contig_to_pred.to_csv(f"{rootpth}/{out_dir}/cherry_prediction.tsv", index=False, sep='\t')
+                _write_prediction_table(contig_to_pred, os.path.join(output_dir, 'cherry_prediction.tsv'))
 
 
                 if blast_pred_mag != {}:
@@ -578,7 +603,7 @@ def run(inputs):
                 multi_df = pd.concat([blast_df, crispr_df, tRNA_df, kmer_df, contig_to_pred])
                 multi_df.drop_duplicates(subset=['Accession', 'Host', 'Method'], keep='first', inplace=True)
                 multi_df = multi_df.sort_values(['Accession', 'CHERRYScore'], ascending=[True, False])
-                multi_df.to_csv(f"{rootpth}/{out_dir}/cherry_multi_prediction.tsv", index=False, sep='\t')
+                _write_prediction_table(multi_df, os.path.join(output_dir, 'cherry_multi_prediction.tsv'))
 
                 logger.info("Run time: %s seconds\n" % round(time.time() - program_start, 2))
                 return()
@@ -659,13 +684,7 @@ def run(inputs):
     # FLAGS: no proteins aligned to the database
     if os.path.getsize(f'{rootpth}/{midfolder}/db_results.abc') == 0:
         if len(crispr_pred_db) == 0 and len(crispr_pred_mag) == 0 and len(blast_pred_mag) == 0 and len(tRNA_pred_mag) == 0 and len(virus2host_kmer_reorg) == 0:
-            Accession = []
-            Length_list = []
-            for record in SeqIO.parse(f'{contigs}', 'fasta'):
-                Accession.append(record.id)
-                Length_list.append(len(record.seq))
-            contig_to_pred = pd.DataFrame({"Accession": Accession, "Length":Length_list, "Host":['-']*len(Accession), "CHERRYScore":[0]*len(Accession), "Method":['-']*len(Accession)})
-            contig_to_pred.to_csv(f"{rootpth}/{out_dir}/cherry_prediction.tsv", index = None, sep='\t')
+            _write_no_host_predictions(contigs, output_dir, has_mags)
             exit()
         else:
             CRISPRs_acc2host = pkl.load(open(f'{db_dir}/CRISPRs_acc2host.pkl', 'rb'))
@@ -725,7 +744,7 @@ def run(inputs):
                 contig_to_pred = pd.DataFrame({"Accession": Accession, "Length": Length_list, "Host":Pred, "CHERRYScore": Score, "Method": Method, 'Host_GTDB_lineage': all_linage})
             else:
                 contig_to_pred = pd.DataFrame({"Accession": Accession, "Length": Length_list, "Host":Pred, "CHERRYScore": Score, "Method": Method})
-            contig_to_pred.to_csv(f"{rootpth}/{out_dir}/cherry_prediction.tsv", index = None, sep='\t')
+            _write_prediction_table(contig_to_pred, os.path.join(output_dir, 'cherry_prediction.tsv'))
 
 
             ############################################
@@ -791,7 +810,8 @@ def run(inputs):
             multi_df = pd.concat([blast_df, crispr_df, tRNA_df, kmer_df, contig_to_pred])
             multi_df.drop_duplicates(subset=['Accession', 'Host', 'Method'], keep='first', inplace=True)
             multi_df = multi_df.sort_values(['Accession', 'CHERRYScore'], ascending=[True, False])
-            multi_df.to_csv(f"{rootpth}/{out_dir}/cherry_multi_prediction.tsv", index=False, sep='\t')
+            if has_mags:
+                _write_prediction_table(multi_df, os.path.join(output_dir, 'cherry_multi_prediction.tsv'))
             logger.info("Run time: %s seconds\n" % round(time.time() - program_start, 2))
             exit()
 
@@ -1212,7 +1232,7 @@ def run(inputs):
     })
 
     # Save DataFrame to CSV
-    contig_to_pred.to_csv(f"{rootpth}/{out_dir}/cherry_prediction.tsv", index=False, sep='\t')
+    _write_prediction_table(contig_to_pred, os.path.join(output_dir, 'cherry_prediction.tsv'))
     query2host = {acc: genus for acc, genus in zip(df['Accession'], df['Host'])}
 
 
@@ -1256,7 +1276,7 @@ def run(inputs):
     #################################################
     ########     multi-host prediction      #########
     #################################################
-    if bfolder != 'None':
+    if has_mags:
         if blast_pred_mag != {}:
             blast_df = pd.read_csv(f'{rootpth}/{midfolder}/blastn_MAGs.tsv', sep='\t')
             blast_df.rename(columns={'qseqid': 'Accession', 'sseqid': 'Host', 'pident': 'CHERRYScore'}, inplace=True)
@@ -1321,7 +1341,7 @@ def run(inputs):
         multi_df = pd.concat([blast_df, crispr_df, tRNA_df, kmer_df, contig_to_pred])
         multi_df.drop_duplicates(subset=['Accession', 'Host', 'Method'], keep='first', inplace=True)
         multi_df = multi_df.sort_values(['Accession', 'CHERRYScore'], ascending=[True, False])
-        multi_df.to_csv(f"{rootpth}/{out_dir}/cherry_multi_prediction.tsv", index=False, sep='\t')
+        _write_prediction_table(multi_df, os.path.join(output_dir, 'cherry_multi_prediction.tsv'))
 
 
 

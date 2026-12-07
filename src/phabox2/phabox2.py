@@ -7,7 +7,10 @@ from  phabox2.scripts.ulity import *
 
 
 __version__ = "2.2.0"
-description = """
+DEFAULT_COV = 50
+cov_help = f"Minimum DIAMOND alignment coverage for both query and subject proteins (percent) || default: {DEFAULT_COV}"
+reuse_help = "Allow reuse of files in an existing output folder"
+description = f"""
                                   \033[1m\033[96mPhaBOX v2.2\033[0m\033[0m                  
                \033[1m\033[96mJiayu SHANG, Cheng Peng, and Yanni SUN Sep. 2025\033[0m\033[0m 
 
@@ -15,7 +18,7 @@ description = """
 \033[1mDocumentation, support and updates available at https://github.com/KennthShang/PhaBOX/wiki \033[0m
 
 
-Syntax: phabox2 [--help] [--task TASK] [--dbdir DBDIR] [--outpth OUTPTH] 
+Syntax: phabox2 [--help] [--task TASK] [--dbdir DBDIR] [--outpth OUTPTH] [--reuse]
                     [--contigs CONTIGS] [--proteins PROTEINS]
                     [--midfolder MIDFOLDER] [--threads THREADS]
                     [--len LEN] [--reject REJECT] [--aai AAI] [--skip N/Y]
@@ -58,7 +61,10 @@ Syntax: phabox2 [--help] [--task TASK] [--dbdir DBDIR] [--outpth OUTPTH]
 
 \033[94m--outpth\033[0m         
     Rootpth for the output folder (required)
-    All the results, including intermediate files and final predictions, are stored in this folder. 
+    Use a new output folder unless --reuse is set.
+
+\033[94m--reuse\033[0m
+    {reuse_help}. Use it only with compatible inputs and settings.
 
 \033[94m--contigs\033[0m
     Path of the input FASTA file (required)
@@ -76,9 +82,13 @@ Syntax: phabox2 [--help] [--task TASK] [--dbdir DBDIR] [--outpth OUTPTH]
 
 \033[94m--threads\033[0m   
     Number of threads to use || default: all available threads
+
+\033[94m--cov\033[0m
+    {cov_help}
+    Applies to end_to_end, phamer, phagcn, phatyp, cherry, phavip, and votu in AAI mode.
 """
 
-overal_description = """
+overal_description = f"""
 
 
 \033[93mGeneral options:\033[0m
@@ -88,7 +98,10 @@ overal_description = """
 
 \033[94m--outpth\033[0m         
     Rootpth for the output folder (required)
-    All the results, including intermediate files and final predictions, are stored in this folder. 
+    Use a new output folder unless --reuse is set.
+
+\033[94m--reuse\033[0m
+    {reuse_help}. Use it only with compatible inputs and settings.
 
 \033[94m--contigs\033[0m
     Path of the input FASTA file (required)
@@ -108,7 +121,7 @@ overal_description = """
     Number of threads to use || default: all available threads
 """
 
-phamer_description = """PhaMer: Virus identification
+phamer_description = f"""PhaMer: Virus identification
 
 Usage: phabox2 --task phamer [options]
 
@@ -119,19 +132,23 @@ Usage: phabox2 --task phamer [options]
     Reject sequences in which the percent proteins aligned to known phages is smaller than the value. 
     Default: 10
     Range from 0 to 20
+
+\033[94m--cov\033[0m
+    {cov_help}
 """
 
-phatyp_description = """PhaTYP: Lifestyle prediction
+phatyp_description = f"""PhaTYP: Lifestyle prediction
 
 Usage: phabox2 --task phatyp [options]
 
 
 \033[93mIn-task options:\033[0m
 
-There are no additional options for lifestyle prediction. Only need to follow the general options.
+\033[94m--cov\033[0m
+    {cov_help}
 """
 
-phagcn_description = """PhaGCN: Taxonomy classification
+phagcn_description = f"""PhaGCN: Taxonomy classification
 
 Usage: phabox2 --task phagcn [options]
 
@@ -152,6 +169,9 @@ When making changes, make sure you understand what they are.
 \033[94m--pcov\033[0m  
     Protein-based coverage || default: 80 || range from 0 to 100
 
+\033[94m--cov\033[0m
+    {cov_help}
+
 \033[94m--draw\033[0m  
     Draw network examples for the query virus relationship. || default: N || Y or N 
 
@@ -162,7 +182,7 @@ We have provided the complete network for visualization (network_edges.tsv and n
 please check it out via: https://github.com/KennthShang/PhaBOX/wiki/Outputs#-outputs-for-specific-task
 """
 
-cherry_description = """Cherry: Host prediction
+cherry_description = f"""Cherry: Host prediction
 
 Usage: phabox2 --task cherry [options]
 
@@ -181,6 +201,9 @@ When making changes, make sure you understand 100% what they are.
 
 \033[94m--pcov\033[0m  
     Protein-based coverage || default: 80 || range from 0 to 100
+
+\033[94m--cov\033[0m
+    {cov_help}
 
 \033[94m--draw\033[0m  
     Draw network examples for the query virus relationship. || default: N || Y or N 
@@ -230,13 +253,14 @@ The default parameters are optimized for predicting prokaryotic hosts (data from
 When making changes, make sure you understand what they are.
 """
 
-phavip_description = """PhaVIP: Virus annotation
+phavip_description = f"""PhaVIP: Virus annotation
 
 Usage: phabox2 --task phavip [options]
 
 \033[93mIn-task options:\033[0m
 
-There are no additional options for lifestyle prediction. Only need to follow the general options.
+\033[94m--cov\033[0m
+    {cov_help}
 """
 
 
@@ -252,7 +276,7 @@ Usage: phabox2 --task contamination [options]
     Y will lead to more sensitive results but require more time to execute the program
 """
 
-votu_description = """vOTU: vOTU groupping
+votu_description = f"""vOTU: vOTU groupping
 
 Usage: phabox2 --task votu [options]
 
@@ -262,6 +286,9 @@ Usage: phabox2 --task votu [options]
     Mode for clustering ANI based or AAI based || default: ANI || ANI or AAI
 
 AAI-based options:
+
+\033[94m--cov\033[0m
+    {cov_help}
 
 \033[94m--aai\033[0m 
     Average amino acids identity for AAI based genus grouping || default: 75 || range from 0 to 100
@@ -326,18 +353,20 @@ Usage: phabox2 --task tree [options]
 
 
 
+TASK_DESCRIPTIONS = {
+    'phamer': phamer_description,
+    'phatyp': phatyp_description,
+    'phagcn': phagcn_description,
+    'cherry': cherry_description,
+    'contamination': contamination_description,
+    'votu': votu_description,
+    'tree': tree_description,
+    'phavip': phavip_description,
+}
+
+
 def get_task_description(task):
-    descriptions = {
-        'phamer': phamer_description,
-        'phatyp': phatyp_description,
-        'phagcn': phagcn_description,
-        'cherry': cherry_description,
-        'contamination': contamination_description,
-        'votu': votu_description,
-        'tree': tree_description,
-        'phavip': phavip_description
-    }
-    return descriptions.get(task, f'No description for {task}.\nPlease check the description for subprogram.')
+    return TASK_DESCRIPTIONS.get(task, f'No description for {task}.\nPlease check the description for subprogram.')
 
 
 
@@ -348,12 +377,13 @@ def main():
     parser.add_argument('--skip', help='Skip PhaMer in end_to_end task || (defailt N)',  default = 'N')
     parser.add_argument('-d', '--dbdir', help='Path of database directory || (required)',  default = 'database/')
     parser.add_argument('-o', '--outpth', help='Rootpth for the output folder || (required)', default='test_out/')
+    parser.add_argument('--reuse', action='store_true', help=reuse_help)
     parser.add_argument('--contigs', help='Path of the input FASTA file || (required)',  default = 'test_contigs.fa')
     parser.add_argument('--proteins', help='FASTA file of predicted proteins || (optional)')
     parser.add_argument('--midfolder', help='Midfolder for intermediate files || (optional)', default='midfolder/')
     parser.add_argument('--threads', help='Number of threads to use || (default use all the threads)', type=int, default=int(os.cpu_count()))
     parser.add_argument('--len', help='Filter the length of contigs || (default 3000)', type=int, default=3000)
-    parser.add_argument('--cov', help='Alignment coverage for filtering proteins || (default 50)', type=float, default=50)
+    parser.add_argument('--cov', help=cov_help, type=float, default=DEFAULT_COV)
     parser.add_argument('--reject', help='Reject sequences that < 10 percent proteins aligned to known phages: 0-20  || (default 10)',  type=float, default = 10)
     parser.add_argument('--aai', help='Average amino acids identity for AAI based genus grouping: 0-100  || (default 75)',  type=float, default = 75)
     parser.add_argument('--share', help='Minimum shared number of proteins for AAI based genus grouping: 0-100  || (default 15)',  type=float, default = 15)
@@ -379,7 +409,7 @@ def main():
     inputs = parser.parse_args()
 
     if inputs.help:
-        if inputs.task in ['phamer', 'phagcn', 'phatyp', 'cherry', 'contamination', 'votu', 'tree', 'phavip']:
+        if inputs.task in TASK_DESCRIPTIONS:
             print(get_task_description(inputs.task))
             print(overal_description)
             return
@@ -388,6 +418,22 @@ def main():
             return
 
     logger = get_logger()
+    if inputs.task != 'end_to_end' and inputs.task not in TASK_DESCRIPTIONS:
+        logger.error(f"Task {inputs.task} is not supported, please check the help message.")
+        return
+
+    try:
+        os.makedirs(inputs.outpth, exist_ok=inputs.reuse)
+    except FileExistsError:
+        if os.path.isdir(inputs.outpth):
+            parser.error(
+                f"Output directory {inputs.outpth!r} already exists. "
+                "Choose a new directory with --outpth, or pass --reuse to reuse its files."
+            )
+        parser.error(f"Output path {inputs.outpth!r} is not a directory.")
+    except OSError as error:
+        parser.error(f"Cannot create output directory {inputs.outpth!r}: {error.strerror}")
+
     logger.info(f"PhaBOX2 is running with: {inputs.threads} threads!")
     if inputs.task == "end_to_end":
         phamer.run(inputs)
@@ -446,8 +492,6 @@ def main():
     elif inputs.task == "tree":
         tree.run(inputs)
         logger.info(f"Building tree finished! please check the results in {os.path.join(inputs.outpth, 'final_prediction')}\n\n")
-    else:
-        logger.error(f"Task {inputs.task} is not supported, please check the help message.")
     
 
     return

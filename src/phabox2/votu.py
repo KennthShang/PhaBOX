@@ -12,7 +12,19 @@ from Bio import SeqIO
 from collections import defaultdict
 
 
+def _write_ani_results(clusters, genomes, output_dir):
+    rows = []
+    for index, (representative, members) in enumerate(clusters.items()):
+        cluster_id = f'group_{index}' if len(members) > 1 else 'singleton'
+        for member in members:
+            rows.append((member, cluster_id, representative, genomes[member].length))
 
+    predictions = pd.DataFrame(rows, columns=['Accession', 'vOTU', 'Representative', 'Length'])
+    predictions.to_csv(os.path.join(output_dir, 'ANI_based_vOTU.tsv'), index=False, sep='\t')
+
+    representatives = [genomes[representative].seq for representative in clusters]
+    fasta_path = os.path.join(output_dir, 'votu_supplementary', 'ANI_based_vOTU.fasta')
+    SeqIO.write(representatives, fasta_path, 'fasta')
 
 def run(inputs):
     
@@ -75,11 +87,8 @@ def run(inputs):
         run_command(f"blastn -query {rootpth}/filtered_contigs.fa -db {rootpth}/{midfolder}/selfdb -out {rootpth}/{midfolder}/ani_blast.tsv -outfmt '6 std qlen slen' -max_target_seqs 25000 -perc_identity 90  -num_threads 40 -evalue 1e-3")
         df = parse_blast(f'{rootpth}/{midfolder}/ani_blast.tsv')
         if df.empty:
-            data = []
-            for genome in genomes:
-                data.append((genomes[genome].id, 'singleton', genomes[genome].id, genomes[genome].length))
-            df = pd.DataFrame(data, columns=['Accesssion', 'vOTU', 'Representative', 'Length'])
-            df.to_csv(f'{rootpth}/{out_dir}/ANI_based_vOTU.tsv', index=False, sep='\t')
+            singleton_clusters = {genome_id: [genome_id] for genome_id in genomes}
+            _write_ani_results(singleton_clusters, genomes, os.path.join(rootpth, out_dir))
             return
 
         with open(f'{rootpth}/{midfolder}/vOTU_ani.tsv', 'w') as out:
@@ -127,22 +136,7 @@ def run(inputs):
 
         # Write output
         logger.info("[5/5] writing clusters...")
-        data = []
-        for idx, (rep_seq, members) in enumerate(clust_to_seqs.items()):
-            if len(members) > 1:
-                cluster_id = f'group_{idx}'
-            else:
-                cluster_id = 'singleton'
-            
-            for member in members:
-                data.append((member, cluster_id, rep_seq, genomes[member].length))
-
-        df = pd.DataFrame(data, columns=['Accession', 'vOTU', 'Representative', 'Length'])
-        df.to_csv(f'{rootpth}/{out_dir}/ANI_based_vOTU.tsv', index=False, sep='\t')
-
-        # Write fasta output
-        all_representatives = [genomes[rep].seq for rep in clust_to_seqs.keys()]
-        _ = SeqIO.write(all_representatives, f'{rootpth}/{out_dir}/votu_supplementary/ANI_based_vOTU.fasta', 'fasta')
+        _write_ani_results(clust_to_seqs, genomes, os.path.join(rootpth, out_dir))
         return
                 
     elif mode.upper() == 'AAI':

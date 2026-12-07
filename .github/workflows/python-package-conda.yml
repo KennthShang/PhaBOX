@@ -42,11 +42,7 @@ jobs:
     - name: Test PhaBOX utilities
       run: |
         source /opt/mambaforge/bin/activate phabox2
-        git clone https://github.com/KennthShang/PhaBOX.git
-        cd PhaBOX
         python -m pip install .
-        cd ..
-        wget https://github.com/KennthShang/PhaBOX/releases/download/v2/example_contigs.fa
         wget https://github.com/KennthShang/PhaBOX/releases/download/v2/phabox_db_v2_2.zip
         unzip phabox_db_v2_2.zip > /dev/null
         phabox2 --task end_to_end --contigs example_contigs.fa -o end_to_end -d phabox_db_v2_2
@@ -65,10 +61,10 @@ jobs:
         head phavip/final_prediction/phavip_supplementary/gene_annotation.tsv
         phabox2 --task contamination --contigs example_contigs.fa -o contamination -d phabox_db_v2_2
         head contamination/final_prediction/contamination_prediction.tsv
-        phabox2 --task votu --contigs example_contigs.fa -o votu -d phabox_db_v2_2 --mode AAI
-        head votu/final_prediction/AAI_based_vOTU.tsv
-        phabox2 --task votu --contigs example_contigs.fa -o votu -d phabox_db_v2_2 --mode ANI
-        head votu/final_prediction/ANI_based_vOTU.tsv
+        phabox2 --task votu --contigs example_contigs.fa -o votu_aai -d phabox_db_v2_2 --mode AAI
+        head votu_aai/final_prediction/AAI_based_vOTU.tsv
+        phabox2 --task votu --contigs example_contigs.fa -o votu_ani -d phabox_db_v2_2 --mode ANI
+        head votu_ani/final_prediction/ANI_based_vOTU.tsv
         phabox2 --task tree --contigs example_contigs.fa -o tree -d phabox_db_v2_2 --msa Y --tree N
         head tree/final_prediction/combined_marker_union.msa
         head tree/final_prediction/combined_marker_intersection.msa

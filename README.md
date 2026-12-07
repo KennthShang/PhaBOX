@@ -89,7 +89,7 @@ If you are familiar with the PhaBOX2, please check our [Update log](https://gith
 >  1. The taxonomy classification task allows classification of viruses at the species level.
 >  2. The Host prediction task allows the user to provide the GTDB-tk taxonomy file (gtdbtk.tsv) for high-confidence filtering and labeling (--bgtdb gtdbtk.tsv).
 >  3. The phylogenetic tree task allows running MSA and tree construction without genes from the database (--msadb Y or N).
->  4. A marker_stats.tsv file (information of marker genes in the database) will be copied to the final_prediction folder once the tree task is finished.
+>  4. With `--msa Y --msadb Y`, the tree task copies the database marker metadata to `final_prediction/tree_supplementary/marker_stats_db.tsv`.
 
 
 ### 2.1.11 March 6, 2025
