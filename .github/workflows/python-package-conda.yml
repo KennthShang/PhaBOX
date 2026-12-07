@@ -12,7 +12,8 @@ on:
 
 jobs:
   build-linux:
-    runs-on: ubuntu-latest
+    # Ubuntu 26.04 cannot load the older PyTorch build selected by Conda.
+    runs-on: ubuntu-24.04
     strategy:
       max-parallel: 13
 
@@ -43,6 +44,7 @@ jobs:
       run: |
         source /opt/mambaforge/bin/activate phabox2
         python -m pip install .
+        python -c 'import torch; print(torch.__version__)'
         wget https://github.com/KennthShang/PhaBOX/releases/download/v2/phabox_db_v2_2.zip
         unzip phabox_db_v2_2.zip > /dev/null
         phabox2 --task end_to_end --contigs example_contigs.fa -o end_to_end -d phabox_db_v2_2

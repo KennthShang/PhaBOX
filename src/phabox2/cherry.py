@@ -297,8 +297,11 @@ def run(inputs):
             if tRNA_rec:
                 run_command(f'makeblastdb -in {rootpth}/{midfolder}/tRNA.fa -dbtype nucl -parse_seqids -out {rootpth}/{midfolder}/tRNA_db/tRNAs')
                 run_command(f"blastn -query {rootpth}/filtered_contigs.fa -db {rootpth}/{midfolder}/tRNA_db/tRNAs -outfmt '6 qseqid sseqid evalue pident length slen' -out {rootpth}/{midfolder}/blastn_tRNA.tsv -evalue 1 -max_target_seqs 25 -perc_identity 90 -num_threads {threads}")
-                tRNA_df = pd.read_csv(f'{rootpth}/{midfolder}/blastn_tRNA.tsv', sep='\t', header=None)
-                tRNA_df.columns = ['virus', 'sseqid', 'evalue', 'pident', 'length', 'slen']
+                tRNA_df = pd.read_csv(
+                    f'{rootpth}/{midfolder}/blastn_tRNA.tsv',
+                    sep='\t',
+                    names=['virus', 'sseqid', 'evalue', 'pident', 'length', 'slen'],
+                )
                 tRNA_df['coverage'] = tRNA_df['length'] / tRNA_df['slen']
                 tRNA_df.loc[tRNA_df['coverage'] > 1, 'coverage'] = 1
                 tRNA_df = tRNA_df[tRNA_df['coverage'] >= 0.95]
@@ -337,12 +340,12 @@ def run(inputs):
             # run diamond blastp
             for file in os.listdir(f'{rootpth}/{midfolder}/bfolder_protein/'):
                 name = file.rsplit('.', 1)[0]
-                _ = os.system(f'diamond makedb --in {rootpth}/{midfolder}/bfolder_protein/{file} -d {rootpth}/{midfolder}/bfolder_protein_db/{name} --quiet')
+                run_command(f'diamond makedb --in {rootpth}/{midfolder}/bfolder_protein/{file} -d {rootpth}/{midfolder}/bfolder_protein_db/{name} --quiet')
 
 
             for db in os.listdir(f'{rootpth}/{midfolder}/bfolder_protein_db/'):
                 db_name = db.split('.dmnd')[0]
-                _ = os.system(f'diamond blastp -d {rootpth}/{midfolder}/bfolder_protein_db/{db} -q {rootpth}/{midfolder}/query_protein.fa -o {rootpth}/{midfolder}/bfolder_protein_align/{db_name}.tsv --threads {threads}  --query-cover {inputs.cov} --subject-cover {inputs.cov} --quiet')
+                run_command(f'diamond blastp -d {rootpth}/{midfolder}/bfolder_protein_db/{db} -q {rootpth}/{midfolder}/query_protein.fa -o {rootpth}/{midfolder}/bfolder_protein_align/{db_name}.tsv --threads {threads}  --query-cover {inputs.cov} --subject-cover {inputs.cov} --quiet')
 
             df_list = []
             for file in os.listdir(f'{rootpth}/{midfolder}/bfolder_protein_align/'):
@@ -355,9 +358,12 @@ def run(inputs):
                 df = df[['qseqid', 'MAG', 'pident']]
                 df_list.append(df)
 
-            align = pd.concat(df_list)
-            align['phage'] = align['qseqid'].apply(lambda x: x.rsplit('_', 1)[0])
-            align = align.groupby(['phage', 'MAG'], as_index=False)['pident'].max()
+            if df_list:
+                align = pd.concat(df_list)
+                align['phage'] = align['qseqid'].apply(lambda x: x.rsplit('_', 1)[0])
+                align = align.groupby(['phage', 'MAG'], as_index=False)['pident'].max()
+            else:
+                align = pd.DataFrame(columns=['phage', 'MAG', 'pident'])
             align.to_csv(f'{rootpth}/{midfolder}/bfolder_protein_align.tsv', sep='\t', index=False)
         align = align[align['phage'].isin(set(virus2host_kmer.keys()))]
 
